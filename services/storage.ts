@@ -1,11 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { ShoppingList, Material, Household } from '../types';
+import { ShoppingList, Material, Household, UserPreferences } from '../types';
 
 const KEYS = {
   LISTS: 'shopping_lists',
   MATERIALS: 'materials',
   HOUSEHOLDS: 'households',
-  FAVORITES: 'favorites',
+  USER_PREFS: 'user_preferences',
 };
 
 export const StorageService = {
@@ -93,28 +93,90 @@ export const StorageService = {
     }
   },
 
-  async getFavorites(): Promise<string[]> {
+  async getUserPreferences(userId: string): Promise<UserPreferences> {
     try {
-      const data = await AsyncStorage.getItem(KEYS.FAVORITES);
-      return data ? JSON.parse(data) : [];
+      const data = await AsyncStorage.getItem(KEYS.USER_PREFS);
+      const allPrefs: { [userId: string]: UserPreferences } = data ? JSON.parse(data) : {};
+      return allPrefs[userId] || { userId, favoriteMaterialIds: [], materialTags: {} };
     } catch (error) {
-      console.error('Failed to get favorites:', error);
-      return [];
+      console.error('Failed to get user preferences:', error);
+      return { userId, favoriteMaterialIds: [], materialTags: {} };
     }
   },
 
-  async toggleFavorite(materialId: string): Promise<void> {
+  async saveUserPreferences(prefs: UserPreferences): Promise<void> {
     try {
-      const favorites = await this.getFavorites();
-      const index = favorites.indexOf(materialId);
+      const data = await AsyncStorage.getItem(KEYS.USER_PREFS);
+      const allPrefs: { [userId: string]: UserPreferences } = data ? JSON.parse(data) : {};
+      allPrefs[prefs.userId] = prefs;
+      await AsyncStorage.setItem(KEYS.USER_PREFS, JSON.stringify(allPrefs));
+    } catch (error) {
+      console.error('Failed to save user preferences:', error);
+      throw error;
+    }
+  },
+
+  async toggleFavorite(userId: string, materialId: string): Promise<void> {
+    try {
+      const prefs = await this.getUserPreferences(userId);
+      const index = prefs.favoriteMaterialIds.indexOf(materialId);
       if (index >= 0) {
-        favorites.splice(index, 1);
+        prefs.favoriteMaterialIds.splice(index, 1);
       } else {
-        favorites.push(materialId);
+        prefs.favoriteMaterialIds.push(materialId);
       }
-      await AsyncStorage.setItem(KEYS.FAVORITES, JSON.stringify(favorites));
+      await this.saveUserPreferences(prefs);
     } catch (error) {
       console.error('Failed to toggle favorite:', error);
+      throw error;
+    }
+  },
+
+  async addTag(userId: string, materialId: string, tag: string): Promise<void> {
+    try {
+      const prefs = await this.getUserPreferences(userId);
+      if (!prefs.materialTags[materialId]) {
+        prefs.materialTags[materialId] = [];
+      }
+      if (!prefs.materialTags[materialId].includes(tag)) {
+        prefs.materialTags[materialId].push(tag);
+      }
+      await this.saveUserPreferences(prefs);
+    } catch (error) {
+      console.error('Failed to add tag:', error);
+      throw error;
+    }
+  },
+
+  async removeTag(userId: string, materialId: string, tag: string): Promise<void> {
+    try {
+      const prefs = await this.getUserPreferences(userId);
+      if (prefs.materialTags[materialId]) {
+        prefs.materialTags[materialId] = prefs.materialTags[materialId].filter(t => t !== tag);
+      }
+      await this.saveUserPreferences(prefs);
+    } catch (error) {
+      console.error('Failed to remove tag:', error);
+      throw error;
+    }
+  },
+
+  async findHouseholdByInviteCode(inviteCode: string): Promise<Household | null> {
+    try {
+      const data = await AsyncStorage.getItem(KEYS.HOUSEHOLDS);
+      const households: Household[] = data ? JSON.parse(data) : [];
+      return households.find(h => h.inviteCode === inviteCode) || null;
+    } catch (error) {
+      console.error('Failed to find household by invite code:', error);
+      return null;
+    }
+  },
+
+  async clearAll(): Promise<void> {
+    try {
+      await AsyncStorage.multiRemove(Object.values(KEYS));
+    } catch (error) {
+      console.error('Failed to clear storage:', error);
       throw error;
     }
   },

@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { View, TextInput, StyleSheet, Pressable, Alert } from 'react-native';
+import { View, TextInput, StyleSheet, Pressable, Alert, ActivityIndicator } from 'react-native';
 import { ScreenKeyboardAwareScrollView } from '../components/ScreenKeyboardAwareScrollView';
 import { ThemedText } from '../components/ThemedText';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../hooks/useTheme';
 import { Colors, Spacing, BorderRadius, Typography } from '../constants/theme';
+import { firebaseAuth } from '../services/firebaseAuth';
 
 const LANGUAGES = [
   { code: 'en', name: 'English' },
@@ -21,15 +22,28 @@ export function LoginScreen() {
   const [otp, setOtp] = useState('');
   const [showOtp, setShowOtp] = useState(false);
   const [selectedLanguage, setSelectedLanguage] = useState('en');
+  const [verificationId, setVerificationId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
   const { login } = useAuth();
   const { theme: colors } = useTheme();
 
-  const handleSendOtp = () => {
+  const handleSendOtp = async () => {
     if (!phone.trim()) {
       Alert.alert('Error', 'Please enter your phone number');
       return;
     }
-    setShowOtp(true);
+    
+    setLoading(true);
+    try {
+      const verId = await firebaseAuth.sendOTP(phone);
+      setVerificationId(verId);
+      setShowOtp(true);
+      Alert.alert('OTP Sent', 'Please enter the code: 123456 (mock)');
+    } catch (error) {
+      Alert.alert('Error', 'Failed to send OTP. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleLogin = async () => {
@@ -37,10 +51,20 @@ export function LoginScreen() {
       Alert.alert('Error', 'Please enter the OTP code');
       return;
     }
+    
+    if (!verificationId) {
+      Alert.alert('Error', 'Invalid verification session');
+      return;
+    }
+    
+    setLoading(true);
     try {
+      await firebaseAuth.verifyOTP(verificationId, otp);
       await login(phone, otp, selectedLanguage);
     } catch (error) {
-      Alert.alert('Error', 'Failed to login. Please try again.');
+      Alert.alert('Error', 'Invalid OTP code. Please try again.');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -104,12 +128,17 @@ export function LoginScreen() {
               </View>
 
               <Pressable
-                style={[styles.button, { backgroundColor: colors.primary }]}
+                style={[styles.button, { backgroundColor: colors.primary, opacity: loading ? 0.7 : 1 }]}
                 onPress={handleSendOtp}
+                disabled={loading}
               >
-                <ThemedText style={[Typography.body, { color: Colors.light.buttonText, fontWeight: '600' }]}>
-                  Send OTP
-                </ThemedText>
+                {loading ? (
+                  <ActivityIndicator color={Colors.light.buttonText} />
+                ) : (
+                  <ThemedText style={[Typography.body, { color: Colors.light.buttonText, fontWeight: '600' }]}>
+                    Send OTP
+                  </ThemedText>
+                )}
               </Pressable>
             </>
           ) : (
@@ -131,12 +160,17 @@ export function LoginScreen() {
               </View>
 
               <Pressable
-                style={[styles.button, { backgroundColor: colors.primary }]}
+                style={[styles.button, { backgroundColor: colors.primary, opacity: loading ? 0.7 : 1 }]}
                 onPress={handleLogin}
+                disabled={loading}
               >
-                <ThemedText style={[Typography.body, { color: Colors.light.buttonText, fontWeight: '600' }]}>
-                  Verify & Login
-                </ThemedText>
+                {loading ? (
+                  <ActivityIndicator color={Colors.light.buttonText} />
+                ) : (
+                  <ThemedText style={[Typography.body, { color: Colors.light.buttonText, fontWeight: '600' }]}>
+                    Verify & Login
+                  </ThemedText>
+                )}
               </Pressable>
 
               <Pressable

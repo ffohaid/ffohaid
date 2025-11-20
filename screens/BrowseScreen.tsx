@@ -33,12 +33,14 @@ export function BrowseScreen() {
   };
 
   const loadFavorites = async () => {
-    const favs = await StorageService.getFavorites();
-    setFavorites(favs);
+    if (!user) return;
+    const prefs = await StorageService.getUserPreferences(user.id);
+    setFavorites(prefs.favoriteMaterialIds);
   };
 
   const toggleFavorite = async (materialId: string) => {
-    await StorageService.toggleFavorite(materialId);
+    if (!user) return;
+    await StorageService.toggleFavorite(user.id, materialId);
     await loadFavorites();
   };
 

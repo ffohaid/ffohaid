@@ -1,46 +1,54 @@
 import React, { useState, useEffect } from "react";
-import { View, StyleSheet, Pressable, Image, RefreshControl } from "react-native";
+import { View, StyleSheet, Pressable, Image, RefreshControl, TextInput, Alert } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { ScreenScrollView } from "@/components/ScreenScrollView";
 import { ThemedText } from "@/components/ThemedText";
 import { Card } from "@/components/Card";
+import { Button } from "@/components/Button";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTheme } from "@/hooks/useTheme";
 import { StorageService } from "@/services/storage";
-import { MOCK_MATERIALS } from "@/services/mockData";
+import { sharingService } from "@/services/sharing";
 import { ShoppingList } from "@/types";
-import { Spacing, Typography, BorderRadius, Shadows } from "@/constants/theme";
+import { Spacing, Typography, BorderRadius, Colors } from "@/constants/theme";
 
 export function HomeScreen() {
   const [lists, setLists] = useState<ShoppingList[]>([]);
   const [refreshing, setRefreshing] = useState(false);
-  const { user } = useAuth();
+  const { user, household, refreshHousehold } = useAuth();
   const { theme: colors } = useTheme();
 
   useEffect(() => {
     loadLists();
-    initializeMaterials();
-  }, []);
+  }, [user?.homeId]);
 
   const loadLists = async () => {
+    if (!user?.homeId) return;
     const allLists = await StorageService.getLists();
     const userLists = allLists.filter(
-      l => l.homeId === user?.homeId && l.status !== 'purchased'
+      l => l.homeId === user.homeId && l.status !== 'purchased'
     );
     setLists(userLists);
-  };
-
-  const initializeMaterials = async () => {
-    const existing = await StorageService.getMaterials();
-    if (existing.length === 0) {
-      await StorageService.saveMaterials(MOCK_MATERIALS);
-    }
   };
 
   const onRefresh = async () => {
     setRefreshing(true);
     await loadLists();
+    await refreshHousehold();
     setRefreshing(false);
+  };
+
+  const handleShareInviteCode = async () => {
+    if (!household) return;
+    
+    try {
+      await sharingService.shareInviteCode(household.inviteCode, household.name);
+    } catch (error) {
+      Alert.alert(
+        'Share Invite Code',
+        `Invite Code: ${household.inviteCode}\n\nShare this code with family members to invite them to your household.`
+      );
+    }
   };
 
   const getStatusColor = (status: string) => {
@@ -80,7 +88,7 @@ export function HomeScreen() {
           <View style={styles.cardHeader}>
             <Feather name="home" size={24} color={colors.primary} />
             <ThemedText style={[Typography.h3, { marginLeft: Spacing.sm }]}>
-              My Household
+              {household?.name || 'My Household'}
             </ThemedText>
           </View>
           <View style={styles.statsRow}>
@@ -94,7 +102,7 @@ export function HomeScreen() {
             </View>
             <View style={styles.statItem}>
               <ThemedText style={[Typography.h2, { color: colors.secondary }]}>
-                1
+                {household?.members.length || 0}
               </ThemedText>
               <ThemedText style={[Typography.caption, { color: colors.textSecondary }]}>
                 Members
@@ -103,16 +111,23 @@ export function HomeScreen() {
           </View>
         </Card>
 
-        {user?.role === 'main' && (
-          <Card style={styles.inviteCard}>
-            <View style={styles.inviteContent}>
-              <Feather name="user-plus" size={20} color={colors.primary} />
-              <ThemedText style={[Typography.body, { marginLeft: Spacing.sm, flex: 1 }]}>
-                Invite family members to your household
-              </ThemedText>
-              <Feather name="chevron-right" size={20} color={colors.textSecondary} />
-            </View>
-          </Card>
+        {user?.role === 'main' && household && (
+          <Pressable onPress={handleShareInviteCode}>
+            <Card style={styles.inviteCard}>
+              <View style={styles.inviteContent}>
+                <Feather name="user-plus" size={20} color={colors.primary} />
+                <View style={{ flex: 1, marginLeft: Spacing.sm }}>
+                  <ThemedText style={Typography.body}>
+                    Invite family members
+                  </ThemedText>
+                  <ThemedText style={[Typography.small, { color: colors.textSecondary, marginTop: Spacing.xs }]}>
+                    Code: {household.inviteCode}
+                  </ThemedText>
+                </View>
+                <Feather name="share-2" size={20} color={colors.primary} />
+              </View>
+            </Card>
+          </Pressable>
         )}
 
         <View style={styles.sectionHeader}>
