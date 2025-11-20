@@ -3,24 +3,32 @@ import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { Feather } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
 import { Platform, StyleSheet } from "react-native";
-import HomeStackNavigator from "@/navigation/HomeStackNavigator";
-import ProfileStackNavigator from "@/navigation/ProfileStackNavigator";
+import { HomeScreen } from "@/screens/HomeScreen";
+import { BrowseScreen } from "@/screens/BrowseScreen";
+import { ArchiveScreen } from "@/screens/ArchiveScreen";
+import { SettingsScreen } from "@/screens/SettingsScreen";
+import { HeaderTitle } from "@/components/HeaderTitle";
 import { useTheme } from "@/hooks/useTheme";
+import { getCommonScreenOptions } from "./screenOptions";
 
 export type MainTabParamList = {
   HomeTab: undefined;
-  ProfileTab: undefined;
+  BrowseTab: undefined;
+  ArchiveTab: undefined;
+  SettingsTab: undefined;
 };
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
 export default function MainTabNavigator() {
-  const { theme, isDark } = useTheme();
+  const themeHook = useTheme();
+  const { theme, isDark } = themeHook;
 
   return (
     <Tab.Navigator
       initialRouteName="HomeTab"
       screenOptions={{
+        ...getCommonScreenOptions(themeHook),
         tabBarActiveTintColor: theme.tabIconSelected,
         tabBarInactiveTintColor: theme.tabIconDefault,
         tabBarStyle: {
@@ -40,26 +48,46 @@ export default function MainTabNavigator() {
               style={StyleSheet.absoluteFill}
             />
           ) : null,
-        headerShown: false,
       }}
     >
       <Tab.Screen
         name="HomeTab"
-        component={HomeStackNavigator}
+        component={HomeScreen}
         options={{
           title: "Home",
+          headerTitle: () => <HeaderTitle title="Selal" />,
           tabBarIcon: ({ color, size }) => (
             <Feather name="home" size={size} color={color} />
           ),
         }}
       />
       <Tab.Screen
-        name="ProfileTab"
-        component={ProfileStackNavigator}
+        name="BrowseTab"
+        component={BrowseScreen}
         options={{
-          title: "Profile",
+          title: "Browse",
           tabBarIcon: ({ color, size }) => (
-            <Feather name="user" size={size} color={color} />
+            <Feather name="search" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="ArchiveTab"
+        component={ArchiveScreen}
+        options={{
+          title: "Archive",
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="archive" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="SettingsTab"
+        component={SettingsScreen}
+        options={{
+          title: "Settings",
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="settings" size={size} color={color} />
           ),
         }}
       />
